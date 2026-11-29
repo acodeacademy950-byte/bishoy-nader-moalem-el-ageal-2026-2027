@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function ok() { return request.auth != null && me().status == 'approved'; }
+    function adm() { return ok() && me().role == 'admin'; }
+
+    match /users/{u} {
+      allow read: if request.auth != null && (request.auth.uid == u || adm());
+      allow create: if request.auth != null && request.auth.uid == u && (
+        (request.resource.data.role == 'user' && request.resource.data.status == 'pending') ||
+        (request.auth.token.email == 'u8c6976e5b5410415bde908bd4dee15dfb167a9c8@sunday.app' && request.resource.data.role == 'admin' && request.resource.data.status == 'approved'));
+      allow update, delete: if adm();
+    }
+    match /data/{u} {
+      allow read, write: if ok() && (request.auth.uid == u || adm());
+    }
+    match /photos/{id} {
+      allow read: if ok() && (resource.data.o == request.auth.uid || adm());
+      allow create, update: if ok() && (request.resource.data.o == request.auth.uid || adm());
+      allow delete: if ok() && (resource.data.o == request.auth.uid || adm());
+    }
+  }
+}
